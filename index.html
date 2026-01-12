@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1e293b">
+    <title>שאלון עובדים דורביט</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700;900&display=swap');
+        
+        body {
+            font-family: 'Heebo', sans-serif;
+            background-color: #f1f5f9;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: none;
+        }
+
+        .page-enter { animation: slideIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        @keyframes slideIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .card-press:active { transform: scale(0.98); transition: transform 0.1s; }
+        .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 20px); }
+        input:focus { outline: none; border-color: #3b82f6; ring: 2px; }
+        
+        /* Custom Scrollbar for tips section */
+        .tips-scroll::-webkit-scrollbar { width: 4px; }
+        .tips-scroll::-webkit-scrollbar-track { background: transparent; }
+        .tips-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+
+        // --- 10 Deep Questions ---
+        const QUESTIONS = [
+            { id: 1, text: "קיבלת משימה חדשה וגדולה. מה הדבר הראשון שאתה עושה?", answers: [
+                { type: 'P', text: "מתחיל לבצע מיד את החלקים הדחופים כדי לראות התקדמות." },
+                { type: 'A', text: "בונה תוכנית עבודה מסודרת, מגדיר שלבים ולוחות זמנים." },
+                { type: 'E', text: "חושב על הרעיון הגדול, איך זה ישנה את הדברים ומה אפשר לחדש." },
+                { type: 'I', text: "בודק מי בצוות יכול לעזור ואיך נחלק את העבודה בצורה נעימה." }
+            ]},
+            { id: 2, text: "בישיבת צוות, סוגר הדיון הוא...", answers: [
+                { type: 'P', text: "קצר, תכליתי ועם שורות תחתונות לביצוע." },
+                { type: 'A', text: "מתועד בפרוטוקול מסודר שנשלח לכולם במייל." },
+                { type: 'E', text: "נקודה למחשבה או רעיון חדש שעלה ברגע האחרון." },
+                { type: 'I', text: "וידוא שכולם יצאו בהרגשה טובה ושאין אי-הבנות." }
+            ]},
+            { id: 3, text: "מה הכי מלחיץ אותך בעבודה?", answers: [
+                { type: 'P', text: "חוסר מעש, ישיבות ארוכות ללא תכלית ותחושת בזבוז זמן." },
+                { type: 'A', text: "כאוס, שינויים של הרגע האחרון וחוסר בנהלים ברורים." },
+                { type: 'E', text: "שגרה אפורה, בירוקרטיה נוקשה ושאומרים לי 'אי אפשר'." },
+                { type: 'I', text: "עימותים אישיים, אווירה עכורה בצוות ותחרותיות יתר." }
+            ]},
+            { id: 4, text: "כשאתה צריך להעביר ביקורת על קולגה, אתה...", answers: [
+                { type: 'P', text: "אומר את הדברים ישר ולעניין, בלי 'מסביב'." },
+                { type: 'A', text: "מכין רשימה של עובדות ונתונים שמגבים את הטענה שלי." },
+                { type: 'E', text: "מתמקד בפוטנציאל המוחמץ ובמה היה יכול להיות." },
+                { type: 'I', text: "מתחיל במשהו טוב, עוטף את הביקורת ברגישות ומסיים בטוב." }
+            ]},
+            { id: 5, text: "מה נחשבת בעיניך 'הצלחה'?", answers: [
+                { type: 'P', text: "עמידה ביעדים, סגירת משימות ותוצאות בשטח." },
+                { type: 'A', text: "תהליך שעבד 'כמו שעון', ללא תקלות ולפי הספר." },
+                { type: 'E', text: "פריצת דרך, חדשנות, עשינו משהו שאף אחד לא עשה." },
+                { type: 'I', text: "צוות מגובש, לקוחות מרוצים ותחושת שייכות." }
+            ]},
+            { id: 6, text: "איך נראה שולחן העבודה שלך (פיזי או במחשב)?", answers: [
+                { type: 'P', text: "עמוס בפקים ומשימות פעילות, העיקר שמה שצריך ליד." },
+                { type: 'A', text: "מסודר מאוד, הכל בתיקיות, נקי ומאורגן." },
+                { type: 'E', text: "קצת בלאגן יצירתי, הרבה פתקים עם רעיונות." },
+                { type: 'I', text: "יש תמונות של המשפחה/חברים, אווירה ביתית וחמה." }
+            ]},
+            { id: 7, text: "החברה החליטה על שינוי כיוון דרמטי. התגובה שלך:", answers: [
+                { type: 'P', text: "מה זה אומר תכל'ס? מה צריך לעשות מחר בבוקר?" },
+                { type: 'A', text: "רגע, האם חשבו על כל ההשלכות? יש לנו תוכנית הטמעה?" },
+                { type: 'E', text: "מעולה! הגיע הזמן לנער את האבק ולעשות דברים חדשים." },
+                { type: 'I', text: "איך זה ישפיע על האנשים? האם כולם יסתדרו עם זה?" }
+            ]},
+            { id: 8, text: "כשאתה מקבל החלטה חשובה, אתה מסתמך בעיקר על...", answers: [
+                { type: 'P', text: "מה שעובד הכי מהר ויביא תוצאה מיידית." },
+                { type: 'A', text: "ניתוח לוגי, עובדות, היסטוריה ונתונים קרים." },
+                { type: 'E', text: "תחושת בטן (אינטואיציה) וראיית הנולד." },
+                { type: 'I', text: "התייעצות עם האנשים שיושפעו מההחלטה." }
+            ]},
+            { id: 9, text: "מה הכי חשוב לך במנהל שלך?", answers: [
+                { type: 'P', text: "שלא יפריע לי לעבוד ושיתגמל אותי על הספקים." },
+                { type: 'A', text: "שיהיה עקבי, ברור ושלא ישנה דברים כל רגע." },
+                { type: 'E', text: "שייתן לי מרחב ליצור, יקשיב לרעיונות שלי ולא יקבע אותי." },
+                { type: 'I', text: "שיהיה אנושי, אכפתי, שאפשר לדבר איתו בגובה העיניים." }
+            ]},
+            { id: 10, text: "בסוף יום עבודה, אתה מרגיש סיפוק אם...", answers: [
+                { type: 'P', text: "הספקתי הרבה יותר ממה שתכננתי." },
+                { type: 'A', text: "הכל מוכן ומסודר למחר, שום דבר לא נשכח." },
+                { type: 'E', text: "פתרתי בעיה סבוכה או התחלתי פרויקט מרגש." },
+                { type: 'I', text: "עזרתי למישהו והייתה אווירה טובה במשרד." }
+            ]}
+        ];
+
+        // --- Comprehensive Manager Guide ---
+        const TYPES_INFO = {
+            P: { 
+                code: 'P',
+                name: 'ביצועיסט (Producer)',
+                tagline: 'ממוקד תוצאות | מהיר | תכליתי',
+                color: 'bg-red-500', 
+                text: 'text-red-700', 
+                bgLight: 'bg-red-50',
+                borderColor: 'border-red-200',
+                icon: 'zap',
+                tips: {
+                    approach: "גש ישר לעניין. הוא מכבד זמן ותכליתיות.",
+                    vocabulary: {
+                        use: ["מה", "מתי", "כמה", "עכשיו", "ביצוע", "תוצאה", "הספק", "יעד", "בונוס"],
+                        avoid: ["אולי", "נראה לי", "תהליך", "רגשות", "תיאוריה", "דיון ארוך"]
+                    },
+                    motivation: "הצב לו יעדים ברורים ומאתגרים לטווח קצר. תן לו את הכלים לרוץ ותחרות בריאה.",
+                    feedback: "התמקד בעובדות ובמספרים. הראה לו איפה הוא עמד ביעד ואיפה לא. היה קצר.",
+                    reward: "בונוס כספי, חופש (זמן), גביע/תעודת הצטיינות, סמכות לקבל החלטות לבד."
+                }
+            },
+            A: { 
+                code: 'A',
+                name: 'אדמיניסטרטור (Administrator)',
+                tagline: 'ממוקד תהליכים | מסודר | יסודי',
+                color: 'bg-blue-600', 
+                text: 'text-blue-700', 
+                bgLight: 'bg-blue-50',
+                borderColor: 'border-blue-200',
+                icon: 'file-text',
+                tips: {
+                    approach: "בוא מוכן. הצג נתונים, תוכנית מסודרת והיגיון. תן התראה מראש.",
+                    vocabulary: {
+                        use: ["איך", "שיטה", "נוהל", "סדר", "ודאות", "נתונים", "דיוק", "תוכנית", "לוגיקה"],
+                        avoid: ["יהיה בסדר", "בערך", "הפתעה", "בלת\"מ", "אלתור", "מהר מהר"]
+                    },
+                    motivation: "תן לו אחריות על ארגון וסדר. הוא צריך ודאות, זמן להתכונן וכללים ברורים.",
+                    feedback: "בכתב או בצורה מובנית. עבור סעיף סעיף. הראה הערכה לדיוק וליסודיות.",
+                    reward: "כלים טכנולוגיים טובים יותר, סמכות לאכוף נהלים, סביבת עבודה שקטה ומסודרת."
+                }
+            },
+            E: { 
+                code: 'E',
+                name: 'יזם (Entrepreneur)',
+                tagline: 'ממוקד חזון | יצירתי | משתנה',
+                color: 'bg-green-600', 
+                text: 'text-green-700', 
+                bgLight: 'bg-green-50',
+                borderColor: 'border-green-200',
+                icon: 'lightbulb',
+                tips: {
+                    approach: "התחל מהשורה התחתונה ומהחזון. היה נלהב, אנרגטי ופתוח לרעיונות.",
+                    vocabulary: {
+                        use: ["למה", "חזון", "חדש", "שונה", "הזדמנות", "פוטנציאל", "רעיון", "פריצת דרך"],
+                        avoid: ["אי אפשר", "ככה עושים תמיד", "פרטים קטנים", "בירוקרטיה", "לאט", "אסור"]
+                    },
+                    motivation: "תן לו בעיות מורכבות לפתרון, חופש פעולה, והכרה בייחודיות שלו. אל תשעמם אותו.",
+                    feedback: "התמקד ב'למה' ולא ב'איך'. תן מקום להסברים שלו. הוקר את היצירתיות.",
+                    reward: "הכרה פומבית ברעיונות שלו, פרויקטים חדשניים, גמישות בשעות/מיקום."
+                }
+            },
+            I: { 
+                code: 'I',
+                name: 'אינטגרטור (Integrator)',
+                tagline: 'ממוקד אנשים | מגשר | הרמוני',
+                color: 'bg-purple-600', 
+                text: 'text-purple-700', 
+                bgLight: 'bg-purple-50',
+                borderColor: 'border-purple-200',
+                icon: 'users',
+                tips: {
+                    approach: "התחל בשיחה אישית ('מה שלומך?'). היה חם, מקשיב ואמפתי. צור קשר עין.",
+                    vocabulary: {
+                        use: ["מי", "אנחנו", "ביחד", "צוות", "הרגשה", "עזרה", "שיתוף פעולה", "קשר"],
+                        avoid: ["אני מחליט", "לא מעניין אותי", "עימות", "תחרות", "לבד", "כוח"]
+                    },
+                    motivation: "שלב אותו בצוותים. תן לו תפקידי גישור, הדרכה או ארגון אירועים. הוא צריך להרגיש שייך.",
+                    feedback: "בשיחה אישית ונעימה (סנדוויץ' - טוב, שיפור, טוב). הדגש את התרומה שלו לאווירה.",
+                    reward: "פעילות צוותית, הוקרה חברתית, תשומת לב אישית, הזדמנות לעזור לאחרים."
+                }
+            }
+        };
+
+        const Icon = ({ name, size = 20, className = "" }) => {
+            useEffect(() => { if (window.lucide) window.lucide.createIcons(); }, [name]);
+            return <i data-lucide={name} width={size} height={size} className={className}></i>;
+        };
+
+        // --- Components ---
+
+        const WelcomeScreen = ({ onStart, onAdmin }) => (
+            <div className="min-h-screen relative flex flex-col items-center justify-center p-6 overflow-hidden">
+                {/* Background with overlay */}
+                <div className="absolute inset-0 z-0">
+                    <img src="https://images.unsplash.com/photo-1497366216548-37526070297c?q=80&w=1200&auto=format&fit=crop" className="w-full h-full object-cover" alt="Office Background" />
+                    <div className="absolute inset-0 bg-slate-900/80 backdrop-blur-sm"></div>
+                </div>
+
+                <div className="relative z-10 w-full max-w-md text-center page-enter">
+                    <div className="mx-auto bg-white/10 w-20 h-20 rounded-2xl flex items-center justify-center mb-8 backdrop-blur-md border border-white/20 shadow-2xl">
+                        <Icon name="briefcase" size={40} className="text-white" />
+                    </div>
+                    
+                    <h1 className="text-4xl font-black text-white mb-2 tracking-tight">שאלון עובדים דורביט</h1>
+                    <div className="h-1 w-24 bg-blue-500 mx-auto rounded-full mb-8"></div>
+                    
+                    <div className="space-y-4">
+                        <button onClick={onStart} className="w-full bg-blue-600 hover:bg-blue-500 text-white py-4 rounded-xl font-bold text-lg shadow-xl shadow-blue-900/30 flex items-center justify-center gap-3 transition-all transform active:scale-95 group">
+                            <span>התחל שאלון</span>
+                            <Icon name="arrow-left" className="group-hover:-translate-x-1 transition-transform" />
+                        </button>
+                        
+                        <button onClick={onAdmin} className="w-full bg-slate-800/50 hover:bg-slate-800/70 border border-slate-600 text-slate-200 py-4 rounded-xl font-medium text-lg backdrop-blur-sm flex items-center justify-center gap-3 transition-all active:scale-95">
+                            <Icon name="lock" size={18} />
+                            <span>כניסת מנהל</span>
+                        </button>
+                    </div>
+                    
+                    <p className="mt-12 text-slate-400 text-xs">DorBit HR Systems &copy; 2025</p>
+                </div>
+            </div>
+        );
+
+        const QuizScreen = ({ onFinish, onBack }) => {
+            const [step, setStep] = useState('NAME');
+            const [name, setName] = useState('');
+            const [qIndex, setQIndex] = useState(0);
+            const [scores, setScores] = useState({ P:0, A:0, E:0, I:0 });
+
+            const handleAnswer = (type) => {
+                const newScores = { ...scores, [type]: scores[type] + 1 };
+                setScores(newScores);
+                if (qIndex < QUESTIONS.length - 1) setQIndex(qIndex + 1);
+                else onFinish(name, newScores);
+            };
+
+            if (step === 'NAME') return (
+                <div className="min-h-screen bg-white p-6 flex flex-col pt-16 page-enter">
+                    <button onClick={onBack} className="absolute top-6 right-6 text-slate-400 p-2 hover:bg-slate-50 rounded-full"><Icon name="x" /></button>
+                    <div className="flex-1 max-w-md mx-auto w-full">
+                        <h2 className="text-3xl font-black text-slate-800 mb-2">ברוכים הבאים</h2>
+                        <p className="text-slate-500 mb-10 text-lg">לפני שמתחילים, מה השם שלך?</p>
+                        <div className="relative">
+                            <input type="text" className="w-full text-4xl font-bold border-b-2 border-slate-200 py-4 outline-none focus:border-blue-600 bg-transparent placeholder-slate-200 transition-colors text-slate-800" placeholder="השם שלך" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+                        </div>
+                        <button disabled={!name.trim()} onClick={() => setStep('QUESTION')} className={`mt-16 w-full py-5 rounded-2xl font-bold text-xl text-white shadow-xl transition-all flex items-center justify-center gap-2 ${name.trim() ? 'bg-blue-600 hover:bg-blue-500 transform hover:-translate-y-1' : 'bg-slate-300 cursor-not-allowed'}`}>
+                            המשך לשאלון <Icon name="arrow-left" />
+                        </button>
+                    </div>
+                </div>
+            );
+
+            const q = QUESTIONS[qIndex];
+            const progress = ((qIndex + 1) / QUESTIONS.length) * 100;
+
+            return (
+                <div className="min-h-screen bg-slate-50 flex flex-col page-enter">
+                    <div className="bg-white px-6 py-4 shadow-sm flex items-center justify-between sticky top-0 z-10">
+                        <span className="text-slate-500 font-medium text-sm">שאלה {qIndex + 1} מתוך {QUESTIONS.length}</span>
+                        <div className="w-32 h-2 bg-slate-100 rounded-full overflow-hidden">
+                            <div className="h-full bg-blue-600 transition-all duration-500 ease-out" style={{width: `${progress}%`}}></div>
+                        </div>
+                    </div>
+                    
+                    <div className="p-6 flex-1 flex flex-col max-w-lg mx-auto w-full justify-center">
+                        <h3 className="text-2xl md:text-3xl font-bold text-slate-800 mb-10 leading-tight">{q.text}</h3>
+                        <div className="space-y-4">
+                            {q.answers.map((ans, idx) => (
+                                <button key={idx} onClick={() => handleAnswer(ans.type)} className="w-full text-right bg-white p-6 rounded-2xl shadow-sm border border-slate-200 hover:border-blue-400 hover:shadow-md transition-all card-press group active:bg-blue-50 flex items-start gap-4">
+                                    <div className="mt-1 w-6 h-6 rounded-full border-2 border-slate-300 group-hover:border-blue-500 flex-shrink-0"></div>
+                                    <span className="text-slate-700 text-lg font-medium group-hover:text-slate-900">{ans.text}</span>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const AdminDashboard = ({ employees, onLogout }) => {
+            const [selectedEmp, setSelectedEmp] = useState(null);
+            const [view, setView] = useState('LIST');
+
+            // --- Analysis Logic ---
+            const analyzeProfile = (scores) => {
+                const sorted = Object.entries(scores).sort(([,a], [,b]) => b - a);
+                const dominant = sorted[0][0]; // Highest
+                
+                // Identify Secondary (Existing) - scores above 2 but not dominant
+                const secondary = sorted.filter(([k, v], i) => i > 0 && v >= 3).map(x => x[0]);
+                
+                // Identify Weak (Missing) - scores 0 or 1
+                const weak = sorted.filter(([k, v]) => v <= 1).map(x => x[0]);
+
+                return { dominant, secondary, weak, sorted };
+            };
+
+            const renderDetail = () => {
+                const { dominant, secondary, weak } = analyzeProfile(selectedEmp.scores);
+                const domInfo = TYPES_INFO[dominant];
+                
+                return (
+                    <div className="min-h-screen bg-slate-100 pb-12 page-enter">
+                        {/* Header */}
+                        <div className="bg-white shadow-sm sticky top-0 z-20">
+                            <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
+                                <button onClick={() => { setSelectedEmp(null); setView('LIST'); }} className="flex items-center gap-2 text-slate-500 hover:text-slate-800 font-medium">
+                                    <Icon name="arrow-right" /> חזרה לרשימה
+                                </button>
+                                <span className="font-bold text-slate-800">{selectedEmp.name}</span>
+                            </div>
+                        </div>
+
+                        <div className="max-w-4xl mx-auto px-4 mt-6 space-y-8">
+                            
+                            {/* Top Card: Identity */}
+                            <div className="bg-white rounded-3xl p-8 shadow-sm border border-slate-200 flex flex-col md:flex-row items-center gap-8">
+                                <div className={`w-32 h-32 rounded-full ${domInfo.color} flex items-center justify-center text-white shadow-lg shrink-0`}>
+                                    <span className="text-6xl font-black">{dominant}</span>
+                                </div>
+                                <div className="text-center md:text-right flex-1">
+                                    <h2 className="text-3xl font-black text-slate-800 mb-2">{selectedEmp.name}</h2>
+                                    <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-100 text-slate-600 font-bold text-sm mb-4">
+                                        <Icon name={domInfo.icon} size={16} /> {domInfo.name}
+                                    </div>
+                                    <p className="text-xl text-slate-600 font-medium">"{domInfo.tagline}"</p>
+                                </div>
+                            </div>
+
+                            {/* Analysis Grid */}
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                {/* Dominant */}
+                                <div className="bg-white p-6 rounded-2xl border-t-4 border-green-500 shadow-sm">
+                                    <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">דומיננטי</h4>
+                                    <div className="text-2xl font-bold text-slate-800 flex items-center gap-2">
+                                        {domInfo.name.split(' ')[0]} <span className="text-green-500 text-sm">({selectedEmp.scores[dominant]})</span>
+                                    </div>
+                                    <p className="text-sm text-slate-500 mt-2">זהו המנוע העיקרי של העובד. כך הוא חושב ופועל במצבי לחץ.</p>
+                                </div>
+                                {/* Secondary */}
+                                <div className="bg-white p-6 rounded-2xl border-t-4 border-yellow-400 shadow-sm">
+                                    <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">קיים (משני)</h4>
+                                    {secondary.length > 0 ? (
+                                        <div className="flex flex-wrap gap-2">
+                                            {secondary.map(t => (
+                                                <span key={t} className={`px-3 py-1 rounded-lg font-bold text-sm ${TYPES_INFO[t].bgLight} ${TYPES_INFO[t].text}`}>
+                                                    {TYPES_INFO[t].name.split(' ')[0]} ({selectedEmp.scores[t]})
+                                                </span>
+                                            ))}
+                                        </div>
+                                    ) : <span className="text-slate-400 text-sm">אין סגנונות משניים בולטים</span>}
+                                    <p className="text-sm text-slate-500 mt-2">סגנונות נגישים לשימוש ביום-יום.</p>
+                                </div>
+                                {/* Weak */}
+                                <div className="bg-white p-6 rounded-2xl border-t-4 border-red-400 shadow-sm">
+                                    <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">חסר (חלש)</h4>
+                                    {weak.length > 0 ? (
+                                        <div className="flex flex-wrap gap-2">
+                                            {weak.map(t => (
+                                                <span key={t} className="px-3 py-1 rounded-lg bg-slate-100 text-slate-500 font-bold text-sm border border-slate-200">
+                                                    {TYPES_INFO[t].name.split(' ')[0]} ({selectedEmp.scores[t]})
+                                                </span>
+                                            ))}
+                                        </div>
+                                    ) : <span className="text-slate-400 text-sm">פרופיל מאוזן ללא חולשות קיצוניות</span>}
+                                    <p className="text-sm text-slate-500 mt-2">נקודות עיוורון שדורשות גיבוי או מודעות.</p>
+                                </div>
+                            </div>
+
+                            {/* Manager Guide Section */}
+                            <div className="bg-slate-800 text-white rounded-3xl p-8 shadow-xl overflow-hidden relative">
+                                <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500"></div>
+                                <h3 className="text-2xl font-bold mb-8 flex items-center gap-3">
+                                    <Icon name="briefcase" className="text-blue-400" /> 
+                                    ארגז כלים לניהול {domInfo.name.split(' ')[0]}
+                                </h3>
+
+                                <div className="grid md:grid-cols-2 gap-8">
+                                    
+                                    {/* Column 1 */}
+                                    <div className="space-y-8">
+                                        <div>
+                                            <h4 className="text-blue-300 font-bold text-sm uppercase tracking-wider mb-3 flex items-center gap-2">
+                                                <Icon name="message-square" size={16} /> מילון מונחים
+                                            </h4>
+                                            <div className="bg-slate-700/50 p-4 rounded-xl space-y-3">
+                                                <div>
+                                                    <span className="text-green-400 font-bold text-xs block mb-1">השתמש במילים:</span>
+                                                    <p className="text-sm leading-relaxed">{domInfo.tips.vocabulary.use.join(", ")}</p>
+                                                </div>
+                                                <div className="w-full h-px bg-slate-600"></div>
+                                                <div>
+                                                    <span className="text-red-400 font-bold text-xs block mb-1">הימנע ממילים:</span>
+                                                    <p className="text-sm leading-relaxed text-slate-400">{domInfo.tips.vocabulary.avoid.join(", ")}</p>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div>
+                                            <h4 className="text-yellow-300 font-bold text-sm uppercase tracking-wider mb-3 flex items-center gap-2">
+                                                <Icon name="rocket" size={16} /> רתימה למשימה
+                                            </h4>
+                                            <p className="text-slate-300 text-sm leading-relaxed bg-slate-700/30 p-4 rounded-xl border border-slate-600/50">
+                                                {domInfo.tips.motivation}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    {/* Column 2 */}
+                                    <div className="space-y-8">
+                                        <div>
+                                            <h4 className="text-purple-300 font-bold text-sm uppercase tracking-wider mb-3 flex items-center gap-2">
+                                                <Icon name="thumbs-up" size={16} /> איך לגשת?
+                                            </h4>
+                                            <p className="text-slate-300 text-sm leading-relaxed bg-slate-700/30 p-4 rounded-xl border border-slate-600/50">
+                                                {domInfo.tips.approach}
+                                            </p>
+                                        </div>
+
+                                        <div>
+                                            <h4 className="text-pink-300 font-bold text-sm uppercase tracking-wider mb-3 flex items-center gap-2">
+                                                <Icon name="star" size={16} /> משוב ותגמול
+                                            </h4>
+                                            <div className="bg-slate-700/50 p-4 rounded-xl space-y-4">
+                                                <div>
+                                                    <span className="text-white font-bold text-xs block mb-1 opacity-70">איך לתת פידבק?</span>
+                                                    <p className="text-sm text-slate-300">{domInfo.tips.feedback}</p>
+                                                </div>
+                                                <div>
+                                                    <span className="text-white font-bold text-xs block mb-1 opacity-70">מה נחשב פרס?</span>
+                                                    <p className="text-sm text-slate-300">{domInfo.tips.reward}</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                </div>
+                            </div>
+                            
+                            <div className="text-center pb-8">
+                                <p className="text-slate-400 text-sm">המידע מבוסס על מודל אדיגס ומותאם לניהול בארגון דורביט.</p>
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+
+            if (view === 'DETAIL' && selectedEmp) return renderDetail();
+
+            return (
+                <div className="min-h-screen bg-slate-50 flex flex-col page-enter">
+                    <header className="bg-white p-4 shadow-sm flex justify-between items-center sticky top-0 z-10 safe-bottom">
+                        <div>
+                            <h2 className="text-xl font-bold text-slate-800">עובדי דורביט</h2>
+                            <span className="text-xs text-slate-500">{employees.length} עובדים במערכת</span>
+                        </div>
+                        <button onClick={onLogout} className="text-sm text-red-600 font-medium bg-red-50 hover:bg-red-100 px-4 py-2 rounded-lg transition-colors">יציאה</button>
+                    </header>
+
+                    <div className="p-4 space-y-3 max-w-2xl mx-auto w-full mt-4">
+                        {employees.length === 0 ? (
+                            <div className="flex flex-col items-center justify-center h-64 text-slate-400 text-center bg-white rounded-3xl border border-slate-200 shadow-sm p-8">
+                                <div className="bg-slate-100 p-4 rounded-full mb-4"><Icon name="inbox" size={32} /></div>
+                                <p className="font-medium text-lg text-slate-600">אין נתונים עדיין</p>
+                                <p className="text-sm mt-2 opacity-70">שלח את השאלון לעובדים ובקש מהם לשתף איתך את התוצאות.</p>
+                            </div>
+                        ) : (
+                            employees.map((emp, idx) => {
+                                const { dominant } = analyzeProfile(emp.scores);
+                                const info = TYPES_INFO[dominant];
+                                return (
+                                    <div key={idx} onClick={() => { setSelectedEmp(emp); setView('DETAIL'); }} className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 hover:border-blue-400 hover:shadow-md transition-all cursor-pointer flex justify-between items-center group">
+                                        <div className="flex items-center gap-5">
+                                            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-white font-bold shadow-md ${info.color} group-hover:scale-110 transition-transform`}>
+                                                {dominant}
+                                            </div>
+                                            <div>
+                                                <div className="font-bold text-slate-800 text-lg">{emp.name}</div>
+                                                <div className={`text-xs inline-flex items-center gap-1.5 mt-1 px-2.5 py-0.5 rounded-md ${info.bgLight} ${info.text} font-bold border ${info.borderColor}`}>
+                                                    <Icon name={info.icon} size={10} />
+                                                    {info.name.split(' ')[0]}
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <Icon name="chevron-left" className="text-slate-300 group-hover:text-blue-500 transition-colors" />
+                                    </div>
+                                );
+                            })
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        const ShareScreen = ({ data, onHome }) => {
+            const handleShare = () => {
+                const baseUrl = window.location.href.split('?')[0];
+                const jsonStr = JSON.stringify(data);
+                const payload = btoa(unescape(encodeURIComponent(jsonStr)));
+                const fullLink = `${baseUrl}?d=${payload}`;
+                const text = `היי, סיימתי את שאלון העובדים של דורביט! הנה התוצאות שלי. לחץ על הקישור כדי לשמור אותן אצלך:\n\n${fullLink}`;
+                window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+            };
+
+            return (
+                <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center p-8 text-center page-enter">
+                    <div className="bg-green-500/20 p-6 rounded-full mb-8 backdrop-blur-md border border-green-500/30 shadow-[0_0_30px_rgba(34,197,94,0.3)]">
+                        <Icon name="check" size={48} className="text-green-500" />
+                    </div>
+                    <h2 className="text-3xl font-black text-white mb-4">תודה רבה!</h2>
+                    <p className="text-slate-400 mb-10 text-lg max-w-xs leading-relaxed">
+                        השלב האחרון הוא לשלוח את התוצאות למנהל כדי שייקלטו במערכת.
+                    </p>
+                    <button onClick={handleShare} className="w-full max-w-sm bg-green-600 hover:bg-green-500 text-white py-4 rounded-xl font-bold text-lg shadow-xl shadow-green-900/20 flex items-center justify-center gap-2 mb-6 transition-all transform hover:-translate-y-1">
+                        <Icon name="share-2" size={20} /> שלח למנהל בוואטסאפ
+                    </button>
+                    <button onClick={onHome} className="text-slate-500 hover:text-white transition-colors text-sm">
+                        חזרה למסך הראשי
+                    </button>
+                </div>
+            );
+        };
+
+        const LoginScreen = ({ onLoginSuccess, onBack }) => {
+            const [password, setPassword] = useState('');
+            const [error, setError] = useState(false);
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                if (password.toLowerCase() === 'admin') onLoginSuccess();
+                else { setError(true); setTimeout(() => setError(false), 2000); }
+            };
+            return (
+                <div className="min-h-screen bg-slate-50 p-6 flex flex-col justify-center page-enter">
+                    <button onClick={onBack} className="absolute top-6 right-6 text-slate-400 p-2 hover:bg-slate-100 rounded-full"><Icon name="x" size={24} /></button>
+                    <div className="max-w-md mx-auto w-full bg-white p-8 rounded-3xl shadow-xl border border-slate-100">
+                        <div className="text-center mb-8">
+                            <div className="bg-blue-50 w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4 text-blue-600"><Icon name="shield" size={32} /></div>
+                            <h2 className="text-2xl font-bold text-slate-800">גישת מנהל</h2>
+                            <p className="text-slate-500 text-sm mt-2">אזור זה מיועד למנהלי דורביט בלבד</p>
+                        </div>
+                        <form onSubmit={handleSubmit}>
+                            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className={`w-full p-4 rounded-xl border mb-3 text-center text-lg transition-all outline-none ${error ? 'border-red-500 bg-red-50' : 'border-slate-200 focus:border-blue-500 focus:ring-4 focus:ring-blue-50'}`} placeholder="סיסמה" autoFocus />
+                            {error && <p className="text-red-500 text-sm text-center mb-4 font-medium">סיסמה שגויה</p>}
+                            <button type="submit" className="w-full bg-slate-800 hover:bg-slate-700 text-white py-4 rounded-xl font-bold mt-2 shadow-lg transition-all transform active:scale-95">כניסה</button>
+                        </form>
+                    </div>
+                </div>
+            );
+        };
+
+        const App = () => {
+            const [screen, setScreen] = useState('HOME');
+            const [employees, setEmployees] = useState([]);
+            const [lastResult, setLastResult] = useState(null);
+            const [showImportMsg, setShowImportMsg] = useState(null);
+
+            useEffect(() => {
+                const data = localStorage.getItem('dorbit_hr_data');
+                if (data) setEmployees(JSON.parse(data));
+                
+                const params = new URLSearchParams(window.location.search);
+                const importPayload = params.get('d');
+                
+                if (importPayload) {
+                    try {
+                        const jsonStr = decodeURIComponent(escape(atob(importPayload)));
+                        const newEmp = JSON.parse(jsonStr);
+                        const currentData = JSON.parse(localStorage.getItem('dorbit_hr_data') || '[]');
+                        const exists = currentData.some(e => e.name === newEmp.name && e.date === newEmp.date);
+                        
+                        if (!exists) {
+                            const updated = [...currentData, newEmp];
+                            localStorage.setItem('dorbit_hr_data', JSON.stringify(updated));
+                            setEmployees(updated);
+                            setShowImportMsg(`הנתונים של ${newEmp.name} נקלטו בהצלחה!`);
+                        } else {
+                            setShowImportMsg(`הנתונים של ${newEmp.name} כבר קיימים.`);
+                        }
+                        window.history.replaceState({}, document.title, window.location.pathname);
+                    } catch (e) { console.error(e); }
+                }
+            }, []);
+
+            const handleFinishQuiz = (name, scores) => {
+                const newEmp = { name, scores, date: Date.now() };
+                setLastResult(newEmp);
+                setScreen('SHARE');
+            };
+
+            return (
+                <div className="antialiased text-slate-800">
+                    {showImportMsg && (
+                        <div className="fixed top-0 left-0 right-0 bg-emerald-600 text-white p-4 text-center z-50 shadow-lg font-bold cursor-pointer page-enter" onClick={() => setShowImportMsg(null)}>
+                            {showImportMsg} (לחץ לסגירה)
+                        </div>
+                    )}
+                    {screen === 'HOME' && <WelcomeScreen onStart={() => setScreen('QUIZ')} onAdmin={() => setScreen('LOGIN')} />}
+                    {screen === 'QUIZ' && <QuizScreen onFinish={handleFinishQuiz} onBack={() => setScreen('HOME')} />}
+                    {screen === 'SHARE' && <ShareScreen data={lastResult} onHome={() => setScreen('HOME')} />}
+                    {screen === 'LOGIN' && <LoginScreen onLoginSuccess={() => setScreen('ADMIN')} onBack={() => setScreen('HOME')} />}
+                    {screen === 'ADMIN' && <AdminDashboard employees={employees} onLogout={() => setScreen('HOME')} />}
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
